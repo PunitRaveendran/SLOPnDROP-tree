@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Slop &amp; Drop — Playable Demo Placeholder</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0a1628;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #fff8eb;
+    }
+    canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+    .hud {
+      position: fixed; top: 14px; left: 14px; right: 14px;
+      display: flex; align-items: center; justify-content: space-between;
+      pointer-events: none; gap: 12px; z-index: 5;
+    }
+    .pill {
+      background: rgba(11, 24, 43, 0.78);
+      border: 1px solid rgba(255, 224, 150, 0.32);
+      backdrop-filter: blur(8px);
+      padding: 7px 14px; border-radius: 999px;
+      font-size: 13px; font-weight: 700; letter-spacing: 0.03em;
+      display: inline-flex; align-items: center; gap: 8px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+    }
+    .pill.badge {
+      font-size: 11px; color: #ffd97d; font-weight: 600;
+      border-color: rgba(255, 217, 125, 0.35);
+    }
+    .overlay {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, rgba(16, 34, 60, 0.82), rgba(7, 15, 28, 0.92));
+      z-index: 10; text-align: center; padding: 24px;
+      transition: opacity 0.25s ease;
+    }
+    .overlay.hidden { opacity: 0; pointer-events: none; }
+    .tag {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.16em;
+      color: #ffd166; background: rgba(255, 209, 102, 0.14);
+      border: 1px solid rgba(255, 209, 102, 0.35);
+      padding: 5px 12px; border-radius: 999px; margin-bottom: 14px;
+    }
+    h1 {
+      font-size: clamp(24px, 4.5vw, 38px); margin-bottom: 10px;
+      text-shadow: 0 4px 20px rgba(0,0,0,0.45);
+    }
+    p.desc {
+      max-width: 420px; font-size: 14px; line-height: 1.5; color: #c8dcf2; margin-bottom: 22px;
+    }
+    button.play-btn {
+      pointer-events: auto; cursor: pointer; border: none;
+      background: linear-gradient(135deg, #ffd166, #f4a261);
+      color: #1a1106; font-weight: 800; font-size: 16px;
+      padding: 13px 30px; border-radius: 999px;
+      box-shadow: 0 10px 28px rgba(244, 162, 97, 0.45);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    button.play-btn:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 14px 32px rgba(244, 162, 97, 0.6); }
+    button.play-btn:active { transform: scale(0.98); }
+    .score-big { font-size: 46px; font-weight: 900; color: #ffd166; margin: 6px 0 14px; }
+    .hint { margin-top: 14px; font-size: 12px; color: #8fb0d4; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <div class="hud">
+    <div class="pill" id="scorePill">★ Score: <span id="scoreVal">0</span></div>
+    <div class="pill badge">PLACEHOLDER MINI-GAME • SWAP IN games.json</div>
+    <div class="pill" id="statPill">♥ <span id="statVal">3</span></div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="tag" id="modeTag">PLAYABLE PLACEHOLDER</div>
+    <h1 id="gameTitle">Festive Arcade</h1>
+    <p class="desc" id="gameDesc">Catch falling gifts and avoid lumps of coal!</p>
+    <div class="score-big" id="finalScore" style="display:none;">0</div>
+    <button class="play-btn" id="startBtn">▶ Play Now</button>
+    <div class="hint" id="controlHint">Move mouse or arrow keys</div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const mode = params.get('mode') || 'catcher';
+    const themeKey = params.get('theme') || 'gold';
+    const title = params.get('title') || 'Festive Arcade';
+
+    const themes = {
+      crimson: { bg1: '#1a0c18', bg2: '#331223', accent: '#ff5d73', accent2: '#ffd166', glow: '#ff4d6d' },
+      mint:    { bg1: '#081c24', bg2: '#0f3640', accent: '#2ec4b6', accent2: '#cbf3f0', glow: '#56cfe1' },
+      gold:    { bg1: '#161326', bg2: '#2d2342', accent: '#ffd166', accent2: '#f4a261', glow: '#ffbe0b' },
+      amber:   { bg1: '#1d120a', bg2: '#382214', accent: '#f4a261', accent2: '#ffe5b4', glow: '#e76f51' },
+      ice:     { bg1: '#081529', bg2: '#13315c', accent: '#72efdd', accent2: '#caf0f8', glow: '#48bfe3' },
+      cocoa:   { bg1: '#1b100e', bg2: '#361f1a', accent: '#e07a5f', accent2: '#f2cc8f', glow: '#f4a261' },
+      emerald: { bg1: '#071b16', bg2: '#103b2e', accent: '#52b788', accent2: '#ffd166', glow: '#40916c' },
+    };
+    const T = themes[themeKey] || themes.gold;
+
+    const modeMeta = {
+      catcher:   { label: 'GIFT CATCHER DEMO', desc: 'Catch falling holiday presents & golden stars. Dodge the dark lumps of coal!', hint: 'Move mouse / finger or Left/Right arrow keys', statIcon: '♥' },
+      popper:    { label: 'ORNAMENT POPPER DEMO', desc: 'Click or tap glowing festive orbs before they shrink away! Build streaks for bonus points.', hint: 'Click or tap targets before time runs out', statIcon: '⏱' },
+      flappy:    { label: 'SLEIGH GLIDE DEMO', desc: 'Soar through candy-cane chimneys without crashing! Tap or press Space to flap upward.', hint: 'Press Spacebar or Click / Tap to boost', statIcon: '★' },
+      collector: { label: 'STARLIGHT DRIFT DEMO', desc: 'Steer your glowing star through the night sky to collect stardust while dodging falling icicles!', hint: 'Move mouse or drag finger anywhere on screen', statIcon: '♥' }
+    };
+    const M = modeMeta[mode] || modeMeta.catcher;
+
+    document.getElementById('gameTitle').textContent = title;
+    document.getElementById('modeTag').textContent = M.label;
+    document.getElementById('gameDesc').textContent = M.desc;
+    document.getElementById('controlHint').textContent = M.hint;
+
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0, dpr = 1;
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Snowflakes background
+    const snow = Array.from({ length: 55 }, () => ({
+      x: Math.random() * 1400, y: Math.random() * 900,
+      r: 1 + Math.random() * 2.5, s: 0.4 + Math.random() * 1.1, d: Math.random() * 6.28
+    }));
+
+    let particles = [];
+    function burst(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 1.5 + Math.random() * 4.5;
+        particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, color, r: 2 + Math.random() * 3 });
+      }
+    }
+
+    let running = false, score = 0, stat = 3, lastT = 0;
+    let pointer = { x: W / 2, y: H * 0.75 };
+    const keys = {};
+
+    const scoreVal = document.getElementById('scoreVal');
+    const statPill = document.getElementById('statPill');
+    const overlay = document.getElementById('overlay');
+    const finalScore = document.getElementById('finalScore');
+    const startBtn = document.getElementById('startBtn');
+
+    function updateHUD() {
+      scoreVal.textContent = Math.floor(score);
+      statPill.innerHTML = `${M.statIcon} <span>${mode === 'popper' ? Math.ceil(stat) + 's' : stat}</span>`;
+    }
+
+    // Mode-specific state
+    let items = [], spawnTimer = 0;
+    let player = { x: 0, y: 0, vy: 0 };
+    let pipes = [], combo = 0;
+
+    function startGame() {
+      running = true; score = 0; particles = []; items = []; pipes = []; spawnTimer = 0; combo = 0;
+      if (mode === 'catcher') { stat = 3; player = { x: W / 2, y: H - 56 }; }
+      if (mode === 'popper')  { stat = 25; }
+      if (mode === 'flappy')  { stat = 0; player = { x: W * 0.28, y: H * 0.45, vy: 0 }; }
+      if (mode === 'collector') { stat = 3; player = { x: W / 2, y: H * 0.6 }; }
+      overlay.classList.add('hidden');
+      finalScore.style.display = 'none';
+      updateHUD();
+      lastT = performance.now();
+    }
+
+    function endGame(reason) {
+      running = false;
+      document.getElementById('gameDesc').textContent = reason || 'Nice festive run! Play again or try another ornament on the tree.';
+      finalScore.textContent = `★ ${Math.floor(score)}`;
+      finalScore.style.display = 'block';
+      startBtn.textContent = '↻ Play Again';
+      overlay.classList.remove('hidden');
+    }
+
+    startBtn.addEventListener('click', startGame);
+
+    function setPointer(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = clientX - rect.left;
+      pointer.y = clientY - rect.top;
+    }
+
+    canvas.addEventListener('mousemove', e => setPointer(e.clientX, e.clientY));
+    canvas.addEventListener('touchmove', e => {
+      if (e.touches[0]) setPointer(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+
+    function handleAction(cx, cy) {
+      if (!running) return;
+      if (mode === 'flappy') {
+        player.vy = -6.8;
+        burst(player.x - 10, player.y + 8, T.accent2, 8);
+      } else if (mode === 'popper') {
+        let hit = false;
+        for (let i = items.length - 1; i >= 0; i--) {
+          const it = items[i];
+          const dx = cx - it.x, dy = cy - it.y;
+          if (dx * dx + dy * dy <= (it.r + 12) * (it.r + 12)) {
+            combo++;
+            const pts = it.gold ? 30 : 10 + Math.min(combo * 2, 20);
+            score += pts;
+            burst(it.x, it.y, it.gold ? '#ffd166' : T.accent, 18);
+            items.splice(i, 1);
+            hit = true;
+            break;
+          }
+        }
+        if (!hit) combo = 0;
+        updateHUD();
+      }
+    }
+
+    canvas.addEventListener('mousedown', e => {
+      setPointer(e.clientX, e.clientY);
+      handleAction(pointer.x, pointer.y);
+    });
+    canvas.addEventListener('touchstart', e => {
+      if (e.touches[0]) {
+        setPointer(e.touches[0].clientX, e.touches[0].clientY);
+        handleAction(pointer.x, pointer.y);
+      }
+    }, { passive: true });
+    window.addEventListener('keydown', e => {
+      keys[e.code] = true;
+      if ((e.code === 'Space' || e.code === 'ArrowUp') && mode === 'flappy' && running) {
+        e.preventDefault();
+        handleAction(player.x, player.y);
+      }
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    function drawStar(x, y, r, pts, color) {
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < pts * 2; i++) {
+        const rad = i % 2 === 0 ? r : r * 0.46;
+        const a = (i * Math.PI) / pts - Math.PI / 2;
+        if (i === 0) ctx.moveTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+        else ctx.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+      }
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 14;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawGift(x, y, size, color, ribbon) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(-size/2, -size/2, size, size, 6);
+      ctx.fill();
+      ctx.fillStyle = ribbon;
+      ctx.fillRect(-3, -size/2, 6, size);
+      ctx.fillRect(-size/2, -3, size, 6);
+      ctx.restore();
+    }
+
+    function loop(now) {
+      const dt = Math.min((now - lastT) / 16.67, 2.5);
+      lastT = now;
+
+      // Sky gradient
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, T.bg1);
+      g.addColorStop(1, T.bg2);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+
+      // Snow
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      for (const f of snow) {
+        f.y += f.s * dt;
+        f.x += Math.sin(now * 0.001 + f.d) * 0.45 * dt;
+        if (f.y > H + 10) { f.y = -10; f.x = Math.random() * W; }
+        if (f.x > W + 10) f.x = -10;
+        if (f.x < -10) f.x = W + 10;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+      }
+
+      if (running) {
+        if (mode === 'catcher') {
+          if (keys['ArrowLeft'] || keys['KeyA']) pointer.x -= 8 * dt;
+          if (keys['ArrowRight'] || keys['KeyD']) pointer.x += 8 * dt;
+          pointer.x = Math.max(48, Math.min(W - 48, pointer.x));
+          player.x += (pointer.x - player.x) * 0.25 * dt;
+          player.y = H - 54;
+
+          spawnTimer -= dt;
+          if (spawnTimer <= 0) {
+            spawnTimer = Math.max(18, 42 - score * 0.08);
+            const r = Math.random();
+            items.push({
+              x: 40 + Math.random() * (W - 80), y: -24,
+              vy: 3.1 + Math.random() * 2.5 + Math.min(score * 0.006, 3),
+              type: r < 0.24 ? 'coal' : (r > 0.85 ? 'star' : 'gift'),
+              size: 28, rot: 0, vrot: (Math.random() - 0.5) * 0.06
+            });
+          }
+
+          // Sleigh / basket
+          ctx.save();
+          ctx.fillStyle = T.accent;
+          ctx.shadowColor = T.glow; ctx.shadowBlur = 18;
+          ctx.beginPath();
+          ctx.roundRect(player.x - 46, player.y - 14, 92, 26, 13);
+          ctx.fill();
+          ctx.fillStyle = T.accent2;
+          ctx.fillRect(player.x - 40, player.y - 14, 80, 6);
+          ctx.restore();
+
+          for (let i = items.length - 1; i >= 0; i--) {
+            const it = items[i];
+            it.y += it.vy * dt; it.rot += it.vrot * dt;
+            if (it.type === 'gift') drawGift(it.x, it.y, it.size, T.accent, T.accent2);
+            else if (it.type === 'star') drawStar(it.x, it.y, 16, 5, '#ffd166');
+            else {
+              ctx.save(); ctx.fillStyle = '#2b2d42'; ctx.strokeStyle = '#6c757d'; ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.arc(it.x, it.y, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+              ctx.restore();
+            }
+
+            if (Math.abs(it.x - player.x) < 52 && Math.abs(it.y - player.y) < 26) {
+              if (it.type === 'coal') {
+                stat--; burst(it.x, it.y, '#ef476f', 20);
+                if (stat <= 0) endGame('Out of lives! Watch out for those lumps of coal!');
+              } else {
+                score += it.type === 'star' ? 25 : 10;
+                burst(it.x, it.y, it.type === 'star' ? '#ffd166' : T.accent2, 16);
+              }
+              items.splice(i, 1);
+              updateHUD();
+              continue;
+            }
+            if (it.y > H + 30) items.splice(i, 1);
+          }
+        }
+        else if (mode === 'popper') {
+          stat -= (dt * 16.67) / 1000;
+          if (stat <= 0) { stat = 0; updateHUD(); endGame('Time is up! Great festive reflexes!'); }
+          updateHUD();
+
+          spawnTimer -= dt;
+          if (spawnTimer <= 0 && items.length < 7) {
+            spawnTimer = 24;
+            const gold = Math.random() > 0.8;
+            items.push({
+              x: 64 + Math.random() * (W - 128),
+              y: 86 + Math.random() * (H - 160),
+              r: gold ? 22 : 28, life: 1, decay: gold ? 0.011 : 0.0085, gold
+            });
+          }
+
+          for (let i = items.length - 1; i >= 0; i--) {
+            const it = items[i];
+            it.life -= it.decay * dt;
+            if (it.life <= 0) { combo = 0; items.splice(i, 1); continue; }
+            const rad = it.r * (0.45 + it.life * 0.65);
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(it.x, it.y, rad, 0, Math.PI * 2);
+            ctx.fillStyle = it.gold ? '#ffd166' : T.accent;
+            ctx.shadowColor = it.gold ? '#ffd166' : T.glow;
+            ctx.shadowBlur = 22;
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(it.x - rad * 0.28, it.y - rad * 0.28, rad * 0.24, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,255,255,0.55)';
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+        else if (mode === 'flappy') {
+          player.vy += 0.34 * dt;
+          player.y += player.vy * dt;
+
+          spawnTimer -= dt;
+          if (spawnTimer <= 0) {
+            spawnTimer = 92;
+            const gap = Math.max(135, H * 0.31);
+            const topH = 65 + Math.random() * (H - gap - 130);
+            pipes.push({ x: W + 40, topH, gap, passed: false });
+          }
+
+          for (let i = pipes.length - 1; i >= 0; i--) {
+            const p = pipes[i];
+            p.x -= 3.6 * dt;
+            // Draw festive candy-cane pillars
+            ctx.fillStyle = T.accent;
+            ctx.fillRect(p.x, 0, 52, p.topH);
+            ctx.fillRect(p.x, p.topH + p.gap, 52, H - p.topH - p.gap);
+            ctx.fillStyle = 'rgba(255,255,255,0.28)';
+            for (let sy = 12; sy < p.topH; sy += 24) ctx.fillRect(p.x, sy, 52, 8);
+            for (let sy = p.topH + p.gap + 12; sy < H; sy += 24) ctx.fillRect(p.x, sy, 52, 8);
+
+            if (!p.passed && p.x + 52 < player.x) {
+              p.passed = true; score += 10; stat = Math.floor(score / 10);
+              burst(player.x, player.y, '#ffd166', 12);
+              updateHUD();
+            }
+            if (player.x + 15 > p.x && player.x - 15 < p.x + 52 &&
+                (player.y - 15 < p.topH || player.y + 15 > p.topH + p.gap)) {
+              burst(player.x, player.y, '#ef476f', 24);
+              endGame('Bumped into a candy-cane chimney! Try another flight!');
+            }
+            if (p.x < -70) pipes.splice(i, 1);
+          }
+
+          drawStar(player.x, player.y, 19, 5, '#ffd166');
+          if (player.y > H - 12 || player.y < 12) {
+            endGame('Drifted off the winter skyway! Give it another soar!');
+          }
+        }
+        else if (mode === 'collector') {
+          player.x += (pointer.x - player.x) * 0.16 * dt;
+          player.y += (pointer.y - player.y) * 0.16 * dt;
+
+          spawnTimer -= dt;
+          if (spawnTimer <= 0) {
+            spawnTimer = Math.max(14, 30 - score * 0.05);
+            const bad = Math.random() < 0.34;
+            items.push({
+              x: 24 + Math.random() * (W - 48), y: -20,
+              vy: (bad ? 3.8 : 2.6) + Math.random() * 2.2,
+              vx: (Math.random() - 0.5) * 1.1,
+              bad
+            });
+          }
+
+          drawStar(player.x, player.y, 20, 5, T.accent2);
+
+          for (let i = items.length - 1; i >= 0; i--) {
+            const it = items[i];
+            it.x += it.vx * dt; it.y += it.vy * dt;
+            if (it.bad) {
+              ctx.save();
+              ctx.fillStyle = '#90e0ef';
+              ctx.beginPath();
+              ctx.moveTo(it.x, it.y + 18);
+              ctx.lineTo(it.x - 9, it.y - 12);
+              ctx.lineTo(it.x + 9, it.y - 12);
+              ctx.closePath();
+              ctx.fill();
+              ctx.restore();
+            } else {
+              drawStar(it.x, it.y, 13, 4, '#ffd166');
+            }
+            const dx = it.x - player.x, dy = it.y - player.y;
+            if (dx * dx + dy * dy < 32 * 32) {
+              if (it.bad) {
+                stat--; burst(it.x, it.y, '#90e0ef', 18);
+                if (stat <= 0) endGame('Brrr! Chilled by too many icicles!');
+              } else {
+                score += 15; burst(it.x, it.y, '#ffd166', 14);
+              }
+              items.splice(i, 1);
+              updateHUD();
+              continue;
+            }
+            if (it.y > H + 30) items.splice(i, 1);
+          }
+        }
+      }
+
+      // Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt; p.y += p.vy * dt; p.life -= 0.03 * dt;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
