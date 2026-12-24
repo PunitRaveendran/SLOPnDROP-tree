@@ -2058,3 +2058,105 @@ textarea:focus-visible {
   padding-left: 4px;
   border-left: 1px solid rgba(255, 255, 255, 0.12);
 }
+
+/* ==========================================================================
+   Editorial Luxury "SLOP & DROP" Wordmark (Cinzel + Cormorant Garamond)
+   ========================================================================== */
+
+.sd-lockup {
+  display: inline-flex;
+  align-items: center;
+  user-select: none;
+}
+
+/* Crisp Top-Left HUD Wordmark */
+.sd-lockup--hud {
+  gap: 6px;
+  line-height: 1.05;
+  align-items: baseline;
+}
+
+.sd-lockup--hud .sd-word {
+  font-family: 'Cinzel', Georgia, serif;
+  font-weight: 700;
+  font-size: 1.02rem;
+  letter-spacing: 0.14em;
+  background: linear-gradient(180deg, #fff6db 0%, #ebd091 52%, #c18f3d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.sd-lockup--hud .sd-amp {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 1.18rem;
+  color: #e8b861;
+  margin: 0 1px;
+  text-shadow: 0 0 12px rgba(232, 184, 97, 0.35);
+}
+
+/* Dramatic Cinema Intro Wordmark */
+.sd-lockup--hero {
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.sd-hero-crest {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(260px, 55vw);
+}
+
+.sd-crest-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(232, 194, 118, 0.72), transparent);
+}
+
+.sd-crest-diamond {
+  font-size: 0.85rem;
+  color: #f3d488;
+  text-shadow: 0 0 14px rgba(243, 212, 136, 0.6);
+}
+
+.sd-hero-row {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: clamp(12px, 2.4vw, 24px);
+  line-height: 1;
+}
+
+.sd-lockup--hero .sd-word {
+  font-family: 'Cinzel', Georgia, serif;
+  font-weight: 800;
+  font-size: clamp(2.8rem, 7.6vw, 5.8rem);
+  letter-spacing: 0.14em;
+  background: linear-gradient(180deg, #fff9e6 0%, #f0d38c 45%, #c5913c 82%, #9a6922 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.72));
+}
+
+.sd-lockup--hero .sd-amp-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sd-lockup--hero .sd-amp {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: clamp(3.1rem, 8.2vw, 6.2rem);
+  background: linear-gradient(180deg, #ffd890 0%, #d49442 60%, #a5303c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 18px rgba(196, 128, 48, 0.35));
+}
