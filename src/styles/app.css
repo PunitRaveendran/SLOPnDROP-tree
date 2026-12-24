@@ -2060,7 +2060,7 @@ textarea:focus-visible {
 }
 
 /* ==========================================================================
-   Editorial Luxury "SLOP & DROP" Wordmark (Cinzel + Cormorant Garamond)
+   Festive Christmas-Themed "SLOP & DROP" Wordmark (Fraunces 900 + Holly)
    ========================================================================== */
 
 .sd-lockup {
@@ -2069,32 +2069,81 @@ textarea:focus-visible {
   user-select: none;
 }
 
+.sd-word {
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 900;
+  font-variation-settings: 'SOFT' 60, 'WONK' 1;
+}
+
+/* Snow-frosted Holiday Ruby Crimson ("SLOP") */
+.sd-word--crimson {
+  background: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    #fff0f2 15%,
+    #ff5a6b 34%,
+    #d62839 68%,
+    #8f1120 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Snow-frosted Christmas Pine Emerald ("DROP") */
+.sd-word--pine {
+  background: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    #e8fff0 16%,
+    #4fd180 38%,
+    #218a4d 72%,
+    #114d2b 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 /* Crisp Top-Left HUD Wordmark */
 .sd-lockup--hud {
-  gap: 6px;
+  gap: 5px;
   line-height: 1.05;
   align-items: baseline;
 }
 
 .sd-lockup--hud .sd-word {
-  font-family: 'Cinzel', Georgia, serif;
-  font-weight: 700;
-  font-size: 1.02rem;
-  letter-spacing: 0.14em;
-  background: linear-gradient(180deg, #fff6db 0%, #ebd091 52%, #c18f3d 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  font-size: 1.12rem;
+  letter-spacing: 0.06em;
+  filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.7));
+}
+
+.sd-amp-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  margin: 0 1px;
+}
+
+.sd-amp-badge .sd-holly {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .sd-lockup--hud .sd-amp {
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-style: italic;
   font-weight: 700;
-  font-size: 1.18rem;
-  color: #e8b861;
-  margin: 0 1px;
-  text-shadow: 0 0 12px rgba(232, 184, 97, 0.35);
+  font-size: 1.24rem;
+  background: linear-gradient(180deg, #fff6d1 0%, #f3c65e 65%, #b87c24 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 8px rgba(243, 198, 94, 0.45));
 }
 
 /* Dramatic Cinema Intro Wordmark */
@@ -2107,40 +2156,41 @@ textarea:focus-visible {
 .sd-hero-crest {
   display: flex;
   align-items: center;
-  gap: 14px;
-  width: min(260px, 55vw);
+  gap: 12px;
+  width: min(320px, 68vw);
 }
 
 .sd-crest-line {
   flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(232, 194, 118, 0.72), transparent);
+  height: 1.5px;
 }
 
-.sd-crest-diamond {
-  font-size: 0.85rem;
-  color: #f3d488;
-  text-shadow: 0 0 14px rgba(243, 212, 136, 0.6);
+.sd-crest-line--left {
+  background: linear-gradient(90deg, transparent, rgba(230, 57, 70, 0.78), rgba(243, 212, 136, 0.85));
+}
+
+.sd-crest-line--right {
+  background: linear-gradient(90deg, rgba(243, 212, 136, 0.85), rgba(46, 168, 93, 0.78), transparent);
+}
+
+.sd-crest-flake {
+  font-size: 0.9rem;
+  color: #e6f4ff;
+  text-shadow: 0 0 12px rgba(186, 224, 255, 0.7);
 }
 
 .sd-hero-row {
   display: inline-flex;
   align-items: baseline;
   justify-content: center;
-  gap: clamp(12px, 2.4vw, 24px);
+  gap: clamp(10px, 2vw, 22px);
   line-height: 1;
 }
 
 .sd-lockup--hero .sd-word {
-  font-family: 'Cinzel', Georgia, serif;
-  font-weight: 800;
-  font-size: clamp(2.8rem, 7.6vw, 5.8rem);
-  letter-spacing: 0.14em;
-  background: linear-gradient(180deg, #fff9e6 0%, #f0d38c 45%, #c5913c 82%, #9a6922 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.72));
+  font-size: clamp(3.1rem, 8.2vw, 6.4rem);
+  letter-spacing: 0.04em;
+  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.78));
 }
 
 .sd-lockup--hero .sd-amp-wrap {
@@ -2153,10 +2203,38 @@ textarea:focus-visible {
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-style: italic;
   font-weight: 700;
-  font-size: clamp(3.1rem, 8.2vw, 6.2rem);
-  background: linear-gradient(180deg, #ffd890 0%, #d49442 60%, #a5303c 100%);
+  font-size: clamp(3.3rem, 8.6vw, 6.7rem);
+  background: linear-gradient(180deg, #fff9dc 0%, #f5cb66 55%, #b87a20 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 6px 18px rgba(196, 128, 48, 0.35));
+  filter: drop-shadow(0 0 18px rgba(245, 203, 102, 0.45));
+}
+
+.sd-fairy-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 2px;
+}
+
+.sd-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.sd-dot--red {
+  background: #ff5a6b;
+  box-shadow: 0 0 10px #ff5a6b;
+}
+
+.sd-dot--gold {
+  background: #ffd470;
+  box-shadow: 0 0 10px #ffd470;
+}
+
+.sd-dot--green {
+  background: #4fd180;
+  box-shadow: 0 0 10px #4fd180;
 }
