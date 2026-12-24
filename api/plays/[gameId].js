@@ -15,11 +15,12 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Invalid gameId' });
   }
 
-  const stats = await readStore(STATS_KEY, 'stats.json', { plays: {} });
+  const stats = await readStore(STATS_KEY, 'stats.json', { plays: {}, ratings: {} });
   const plays = { ...(stats?.plays || {}) };
+  const ratings = { ...(stats?.ratings || {}) };
   plays[gameId] = (plays[gameId] || 0) + 1;
 
-  await writeStore(STATS_KEY, { plays });
+  await writeStore(STATS_KEY, { plays, ratings });
   const totalPlays = Object.values(plays).reduce((a, b) => a + b, 0);
   return res.status(200).json({ gameId, count: plays[gameId], plays, totalPlays });
 }

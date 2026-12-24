@@ -6,6 +6,7 @@ export default function DirectoryDrawer({
   games,
   visitedIds,
   playStats,
+  ratingStats = {},
   onClose,
   onSelectGame,
   onResetVisited
@@ -80,7 +81,12 @@ export default function DirectoryDrawer({
                   </span>
                 </span>
                 <span className="dir-meta">
-                  <span className="dir-plays">{playStats[game.id] || 0} plays</span>
+                  <span className="dir-plays">
+                    {ratingStats[game.id]?.count > 0
+                      ? `★ ${ratingStats[game.id].average.toFixed(1)} · `
+                      : ''}
+                    {playStats[game.id] || 0} plays
+                  </span>
                   <span className="dir-badge">{isVisited ? '✓ Lit' : 'Play'}</span>
                 </span>
               </button>

@@ -10,6 +10,7 @@ import { LivingRoomScene } from './three/LivingRoomScene.js';
 import { soundEngine } from './audio/soundEngine.js';
 
 const VISITED_STORAGE_KEY = 'acm_slop_drop_visited_v2';
+const MY_RATINGS_STORAGE_KEY = 'acm_slop_drop_my_ratings_v1';
 
 function loadVisited() {
   try {
@@ -17,6 +18,15 @@ function loadVisited() {
     return new Set(raw ? JSON.parse(raw) : []);
   } catch {
     return new Set();
+  }
+}
+
+function loadMyRatings() {
+  try {
+    const raw = localStorage.getItem(MY_RATINGS_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
   }
 }
 
@@ -28,6 +38,8 @@ export default function App() {
   const [games, setGames] = useState([]);
   const [visitedIds, setVisitedIds] = useState(loadVisited);
   const [playStats, setPlayStats] = useState({});
+  const [ratingStats, setRatingStats] = useState({});
+  const [myRatings, setMyRatings] = useState(loadMyRatings);
   const [wishes, setWishes] = useState([]);
   const [wishesLoading, setWishesLoading] = useState(true);
 
@@ -101,6 +113,7 @@ export default function App() {
         if (statRes.ok) {
           const sData = await statRes.json();
           setPlayStats(sData.plays || {});
+          setRatingStats(sData.ratings || {});
         }
       } catch (err) {
         console.error('Failed to reach backend API:', err);
@@ -316,8 +329,39 @@ export default function App() {
       if (res.ok) {
         const data = await res.json();
         setPlayStats(data.plays || {});
+        if (data.ratings) setRatingStats(data.ratings);
       }
     } catch { /* non-blocking */ }
+  };
+
+  const handleRateGame = async (gameId, stars) => {
+    const previousRating = myRatings[gameId] || null;
+    try {
+      const res = await fetch(`/api/ratings/${encodeURIComponent(gameId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rating: stars, previousRating })
+      });
+      if (!res.ok) {
+        pushToast('⚠️ Could not save rating right now');
+        return;
+      }
+      const data = await res.json();
+      if (data.ratings) setRatingStats(data.ratings);
+      if (data.plays) setPlayStats(data.plays);
+
+      const nextMine = { ...myRatings, [gameId]: stars };
+      setMyRatings(nextMine);
+      try {
+        localStorage.setItem(MY_RATINGS_STORAGE_KEY, JSON.stringify(nextMine));
+      } catch { /* ignore */ }
+
+      soundEngine.playSparkle();
+      const avg = data.rating?.average ? data.rating.average.toFixed(1) : stars.toFixed(1);
+      pushToast(`★ Rated ${stars}/5! Community average is now ★ ${avg}`);
+    } catch {
+      pushToast('⚠️ Network error saving rating');
+    }
   };
 
   const handleSubmitWish = async ({ name, text }) => {
@@ -541,7 +585,12 @@ export default function App() {
                 <span className="hover-card-author">
                   #{String(hoverInfo.ornamentIndex + 1).padStart(2, '0')} · {hoveredGame.creator}
                 </span>
-                <span className="hover-card-plays">{playStats[hoveredGame.id] || 0} plays</span>
+                <span className="hover-card-plays">
+                  {ratingStats[hoveredGame.id]?.count > 0
+                    ? `★ ${ratingStats[hoveredGame.id].average.toFixed(1)} (${ratingStats[hoveredGame.id].count}) · `
+                    : ''}
+                  {playStats[hoveredGame.id] || 0} plays
+                </span>
               </div>
               <div className="hover-card-tagline">{hoveredGame.tagline}</div>
               <div className="hover-card-hint">
@@ -558,6 +607,7 @@ export default function App() {
         games={games}
         visitedIds={visitedIds}
         playStats={playStats}
+        ratingStats={ratingStats}
         onClose={() => setDirOpen(false)}
         onSelectGame={openGameAtIndex}
         onResetVisited={handleResetVisited}
@@ -571,11 +621,14 @@ export default function App() {
           total={games.length}
           isVisited={visitedIds.has(games[activeGameIdx].id)}
           playCount={playStats[games[activeGameIdx].id] || 0}
+          ratingInfo={ratingStats[games[activeGameIdx].id]}
+          userRating={myRatings[games[activeGameIdx].id] || 0}
           onClose={() => setActiveGameIdx(-1)}
           onPrev={() => activeGameIdx > 0 && openGameAtIndex(activeGameIdx - 1)}
           onNext={() => activeGameIdx < games.length - 1 && openGameAtIndex(activeGameIdx + 1)}
           onReachStar={handleOpenStar}
           onLaunchPlay={handleLaunchPlay}
+          onRateGame={handleRateGame}
         />
       )}
 
@@ -586,6 +639,7 @@ export default function App() {
         games={games}
         visitedIds={visitedIds}
         playStats={playStats}
+        ratingStats={ratingStats}
         wishes={wishes}
         wishesLoading={wishesLoading}
         musicPlaying={musicPlaying}

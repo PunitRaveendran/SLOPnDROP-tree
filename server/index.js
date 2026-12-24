@@ -86,23 +86,81 @@ app.post('/api/wishes', async (req, res) => {
   res.status(201).json({ wish: entry, wishes: next });
 });
 
+function formatRatings(rawRatings = {}) {
+  const out = {};
+  for (const [id, r] of Object.entries(rawRatings)) {
+    const sum = Number(r?.sum) || 0;
+    const count = Number(r?.count) || 0;
+    out[id] = {
+      sum,
+      count,
+      average: count > 0 ? Math.round((sum / count) * 10) / 10 : 0
+    };
+  }
+  return out;
+}
+
 app.get('/api/stats', async (_req, res) => {
-  const stats = await readJson(STATS_FILE, { plays: {} });
-  const totalPlays = Object.values(stats.plays || {}).reduce((a, b) => a + b, 0);
-  res.json({ plays: stats.plays || {}, totalPlays });
+  const stats = await readJson(STATS_FILE, { plays: {}, ratings: {} });
+  const plays = stats.plays || {};
+  const ratings = formatRatings(stats.ratings || {});
+  const totalPlays = Object.values(plays).reduce((a, b) => a + b, 0);
+  res.json({ plays, ratings, totalPlays });
 });
 
 app.post('/api/plays/:gameId', async (req, res) => {
   const gameId = sanitizeText(req.params.gameId, 48);
   if (!gameId) return res.status(400).json({ error: 'Invalid gameId' });
 
-  const stats = await readJson(STATS_FILE, { plays: {} });
+  const stats = await readJson(STATS_FILE, { plays: {}, ratings: {} });
   if (!stats.plays) stats.plays = {};
+  if (!stats.ratings) stats.ratings = {};
   stats.plays[gameId] = (stats.plays[gameId] || 0) + 1;
   await writeJsonAtomic(STATS_FILE, stats);
 
   const totalPlays = Object.values(stats.plays).reduce((a, b) => a + b, 0);
-  res.json({ gameId, count: stats.plays[gameId], plays: stats.plays, totalPlays });
+  res.json({
+    gameId,
+    count: stats.plays[gameId],
+    plays: stats.plays,
+    ratings: formatRatings(stats.ratings),
+    totalPlays
+  });
+});
+
+app.post('/api/ratings/:gameId', async (req, res) => {
+  const gameId = sanitizeText(req.params.gameId, 48);
+  if (!gameId) return res.status(400).json({ error: 'Invalid gameId' });
+
+  const rating = Math.round(Number(req.body?.rating));
+  const prevRaw = req.body?.previousRating != null ? Math.round(Number(req.body.previousRating)) : null;
+  const previousRating = prevRaw && prevRaw >= 1 && prevRaw <= 5 ? prevRaw : null;
+
+  if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
+    return res.status(400).json({ error: 'Rating must be between 1 and 5.' });
+  }
+
+  const stats = await readJson(STATS_FILE, { plays: {}, ratings: {} });
+  if (!stats.plays) stats.plays = {};
+  if (!stats.ratings) stats.ratings = {};
+  const cur = stats.ratings[gameId] || { sum: 0, count: 0 };
+
+  if (previousRating && cur.count > 0) {
+    stats.ratings[gameId] = {
+      sum: Math.max(1, cur.sum - previousRating + rating),
+      count: cur.count
+    };
+  } else {
+    stats.ratings[gameId] = {
+      sum: cur.sum + rating,
+      count: cur.count + 1
+    };
+  }
+
+  await writeJsonAtomic(STATS_FILE, stats);
+  const ratings = formatRatings(stats.ratings);
+  const totalPlays = Object.values(stats.plays).reduce((a, b) => a + b, 0);
+  res.json({ gameId, rating: ratings[gameId], ratings, plays: stats.plays, totalPlays });
 });
 
 // ---------- Static Assets & Built App ----------

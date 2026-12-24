@@ -1,5 +1,44 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, ExternalLink, Maximize2, Play, RotateCcw, X, ChevronUp, ChevronDown, Flame, Github } from 'lucide-react';
+import { Download, ExternalLink, Maximize2, Play, RotateCcw, X, ChevronUp, ChevronDown, Flame, Github, Star } from 'lucide-react';
+
+const RATING_LABELS = ['', 'Pure Slop!', 'Chaotic Fun', 'Solid Build', 'Really Good!', 'Peak Holiday Magic!'];
+
+function StarPicker({ value, onRate, disabled, compact = false }) {
+  const [hovered, setHovered] = useState(0);
+  const active = hovered || value || 0;
+
+  return (
+    <div
+      className={`star-picker ${compact ? 'star-picker--compact' : ''}`}
+      onMouseLeave={() => setHovered(0)}
+      role="radiogroup"
+      aria-label="Rate this game from 1 to 5 stars"
+    >
+      {[1, 2, 3, 4, 5].map((n) => {
+        const filled = n <= active;
+        return (
+          <button
+            key={n}
+            type="button"
+            className={`star-pick-btn ${filled ? 'is-filled' : ''}`}
+            disabled={disabled}
+            onMouseEnter={() => setHovered(n)}
+            onFocus={() => setHovered(n)}
+            onBlur={() => setHovered(0)}
+            onClick={() => onRate(n)}
+            aria-label={`Rate ${n} out of 5 stars`}
+            title={`${n}★ — ${RATING_LABELS[n]}`}
+          >
+            <Star size={compact ? 15 : 18} fill={filled ? 'currentColor' : 'none'} />
+          </button>
+        );
+      })}
+      {!compact && active > 0 && (
+        <span className="star-pick-label">{RATING_LABELS[active]}</span>
+      )}
+    </div>
+  );
+}
 
 export default function GameModal({
   game,
@@ -7,18 +46,24 @@ export default function GameModal({
   total,
   isVisited,
   playCount,
+  ratingInfo,
+  userRating,
   onClose,
   onPrev,
   onNext,
   onReachStar,
-  onLaunchPlay
+  onLaunchPlay,
+  onRateGame
 }) {
   const [playing, setPlaying] = useState(false);
+  const [hasPlayed, setHasPlayed] = useState(false);
+  const [savingRating, setSavingRating] = useState(false);
   const [iframeKey, setIframeKey] = useState(0);
   const iframeRef = useRef(null);
 
   useEffect(() => {
     setPlaying(false);
+    setHasPlayed(false);
     setIframeKey(0);
   }, [game?.id]);
 
@@ -26,8 +71,22 @@ export default function GameModal({
 
   const handlePlay = () => {
     setPlaying(true);
+    setHasPlayed(true);
     if (onLaunchPlay) onLaunchPlay(game.id);
   };
+
+  const handleRate = async (stars) => {
+    if (!onRateGame || savingRating) return;
+    setSavingRating(true);
+    try {
+      await onRateGame(game.id, stars);
+    } finally {
+      setSavingRating(false);
+    }
+  };
+
+  const avgRating = ratingInfo?.count > 0 ? ratingInfo.average.toFixed(1) : null;
+  const voteCount = ratingInfo?.count || 0;
 
   const handleFullscreen = () => {
     const el = iframeRef.current;
@@ -66,6 +125,14 @@ export default function GameModal({
           </div>
 
           <div className="gm-topbar-right">
+            <span
+              className="gm-rating-badge"
+              title={avgRating ? `Average community rating: ${avgRating}/5 from ${voteCount} vote${voteCount === 1 ? '' : 's'}` : 'Be the first to rate this game!'}
+            >
+              <Star size={13} fill={avgRating ? 'currentColor' : 'none'} />
+              <span>{avgRating ? `${avgRating} (${voteCount})` : 'New'}</span>
+            </span>
+
             <span className="gm-plays-badge" title="Total global plays recorded on server">
               <Flame size={13} />
               <span>{playCount || 0} plays</span>
@@ -152,7 +219,10 @@ export default function GameModal({
                     href={game.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => onLaunchPlay && onLaunchPlay(game.id)}
+                    onClick={() => {
+                      setHasPlayed(true);
+                      if (onLaunchPlay) onLaunchPlay(game.id);
+                    }}
                   >
                     <Download size={16} />
                     <span>Download {game.platform || 'Build'}</span>
@@ -182,12 +252,35 @@ export default function GameModal({
                     href={game.url}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => {
+                      setHasPlayed(true);
+                      if (onLaunchPlay) onLaunchPlay(game.id);
+                    }}
                   >
                     <ExternalLink size={15} />
                     <span>Open in New Tab</span>
                   </a>
                 </>
               )}
+            </div>
+
+            {/* Community Rating Card on Preview Screen */}
+            <div className="gm-preview-rating-box">
+              <div className="gm-rate-meta">
+                <span className="gm-rate-heading">
+                  {userRating
+                    ? `Your rating: ${userRating}★ (click to update)`
+                    : hasPlayed || isVisited
+                      ? 'Played it? Rate this game:'
+                      : 'Community Rating'}
+                </span>
+                <span className="gm-rate-summary">
+                  {avgRating
+                    ? `★ ${avgRating} / 5 · ${voteCount} ${voteCount === 1 ? 'rating' : 'ratings'}`
+                    : 'No ratings yet — be the first!'}
+                </span>
+              </div>
+              <StarPicker value={userRating} onRate={handleRate} disabled={savingRating} />
             </div>
           </div>
         ) : (
@@ -204,7 +297,7 @@ export default function GameModal({
           </div>
         )}
 
-        {/* Footer Bottom-to-Top Navigation */}
+        {/* Footer Bottom-to-Top Navigation + Live Post-Play Star Rating Bar */}
         <div className="gm-footer">
           <div className="gm-nav">
             <button
@@ -218,11 +311,21 @@ export default function GameModal({
             </button>
           </div>
 
-          <span className="gm-hint">
-            {playing
-              ? 'Game not embedding cleanly? Use New Tab above.'
-              : `Climbing the tree · Ornament ${index + 1} of ${total}`}
-          </span>
+          {playing ? (
+            <div className="gm-rate-bar">
+              <span className="gm-rate-bar-label">
+                {userRating ? `Rated ${userRating}★` : 'Rate this game:'}
+              </span>
+              <StarPicker value={userRating} onRate={handleRate} disabled={savingRating} compact />
+              {avgRating && (
+                <span className="gm-rate-bar-avg">Avg ★ {avgRating}</span>
+              )}
+            </div>
+          ) : (
+            <span className="gm-hint">
+              Climbing the tree · Ornament {index + 1} of {total}
+            </span>
+          )}
 
           <div className="gm-nav">
             {index < total - 1 ? (

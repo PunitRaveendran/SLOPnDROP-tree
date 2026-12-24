@@ -21,6 +21,7 @@ export default function StarFinaleModal({
   games,
   visitedIds,
   playStats,
+  ratingStats = {},
   wishes,
   wishesLoading,
   musicPlaying,
@@ -250,7 +251,12 @@ export default function StarFinaleModal({
                       </span>
                       <span className="hof-game">{g.title}</span>
                     </span>
-                    <span className="hof-plays">{playStats[g.id] || 0} plays</span>
+                    <span className="hof-plays">
+                      {ratingStats[g.id]?.count > 0
+                        ? `★ ${ratingStats[g.id].average.toFixed(1)} · `
+                        : ''}
+                      {playStats[g.id] || 0} plays
+                    </span>
                   </button>
                 ))}
               </div>
