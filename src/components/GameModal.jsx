@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ExternalLink, Maximize2, Play, RotateCcw, X, ChevronUp, ChevronDown, Flame } from 'lucide-react';
+import { Download, ExternalLink, Maximize2, Play, RotateCcw, X, ChevronUp, ChevronDown, Flame, Github } from 'lucide-react';
 
 export default function GameModal({
   game,
@@ -92,15 +92,27 @@ export default function GameModal({
                   </button>
                 </>
               )}
+              {game.repoUrl && (
+                <a
+                  className="gm-action-btn"
+                  href={game.repoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="View source on GitHub"
+                >
+                  <Github size={13} />
+                  <span>GitHub</span>
+                </a>
+              )}
               <a
                 className="gm-action-btn"
                 href={game.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                title="Open game in a new tab"
+                title={game.downloadable ? 'Download Windows build' : 'Open game in a new tab'}
               >
-                <ExternalLink size={13} />
-                <span>New Tab</span>
+                {game.downloadable ? <Download size={13} /> : <ExternalLink size={13} />}
+                <span>{game.downloadable ? 'Download' : 'New Tab'}</span>
               </a>
               <button className="icon-close-btn" onClick={onClose} aria-label="Close game">
                 <X size={16} />
@@ -133,20 +145,49 @@ export default function GameModal({
             </div>
 
             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'center', marginTop: '8px' }}>
-              <button className="gm-launch-btn" onClick={handlePlay}>
-                <Play size={16} fill="currentColor" />
-                <span>Play Right Here</span>
-              </button>
-              <a
-                className="gm-action-btn"
-                style={{ padding: '12px 20px', borderRadius: '999px' }}
-                href={game.url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <ExternalLink size={15} />
-                <span>Open in New Tab</span>
-              </a>
+              {game.downloadable ? (
+                <>
+                  <a
+                    className="gm-launch-btn"
+                    href={game.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => onLaunchPlay && onLaunchPlay(game.id)}
+                  >
+                    <Download size={16} />
+                    <span>Download {game.platform || 'Build'}</span>
+                  </a>
+                  {game.repoUrl && (
+                    <a
+                      className="gm-action-btn"
+                      style={{ padding: '12px 20px', borderRadius: '999px' }}
+                      href={game.repoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Github size={15} />
+                      <span>View on GitHub</span>
+                    </a>
+                  )}
+                </>
+              ) : (
+                <>
+                  <button className="gm-launch-btn" onClick={handlePlay}>
+                    <Play size={16} fill="currentColor" />
+                    <span>Play Right Here</span>
+                  </button>
+                  <a
+                    className="gm-action-btn"
+                    style={{ padding: '12px 20px', borderRadius: '999px' }}
+                    href={game.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <ExternalLink size={15} />
+                    <span>Open in New Tab</span>
+                  </a>
+                </>
+              )}
             </div>
           </div>
         ) : (
