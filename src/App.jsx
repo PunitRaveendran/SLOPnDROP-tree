@@ -89,7 +89,25 @@ export default function App() {
     });
   }, [pushToast]);
 
-  // Load config, server wishes, and global play stats from Express backend
+  const refreshLiveData = useCallback(async () => {
+    try {
+      const [wishRes, statRes] = await Promise.all([
+        fetch('/api/wishes', { cache: 'no-store' }),
+        fetch('/api/stats', { cache: 'no-store' })
+      ]);
+      if (wishRes.ok) {
+        const wData = await wishRes.json();
+        setWishes(wData.wishes || []);
+      }
+      if (statRes.ok) {
+        const sData = await statRes.json();
+        setPlayStats(sData.plays || {});
+        setRatingStats(sData.ratings || {});
+      }
+    } catch { /* silent background refresh */ }
+  }, []);
+
+  // Load config, server wishes, and global play/rating stats from backend + poll live updates!
   useEffect(() => {
     let active = true;
     async function bootstrap() {
@@ -117,14 +135,25 @@ export default function App() {
         }
       } catch (err) {
         console.error('Failed to reach backend API:', err);
-        pushToast('⚠️ Backend API unreachable — check server on port 4173');
+        pushToast('⚠️ Backend API unreachable — check server');
       } finally {
         if (active) setWishesLoading(false);
       }
     }
     bootstrap();
-    return () => { active = false; };
-  }, [pushToast]);
+
+    const interval = window.setInterval(refreshLiveData, 15000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') refreshLiveData();
+    };
+    document.addEventListener('visibilitychange', onVis);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [pushToast, refreshLiveData]);
 
   // Mount Three.js Cozy Living Room 3D Scene
   useEffect(() => {

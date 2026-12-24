@@ -5,14 +5,55 @@ import os from 'node:os';
 const DATA_DIR = path.join(process.cwd(), 'data');
 const TMP_DIR = path.join(os.tmpdir(), 'slop-and-drop-acm');
 
+// Auto-detect standard OR custom-prefixed Vercel KV / Upstash Redis REST env vars
 function getRedisConfig() {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-  return url && token ? { url: url.replace(/\/$/, ''), token } : null;
+  const directPairs = [
+    ['KV_REST_API_URL', 'KV_REST_API_TOKEN'],
+    ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'],
+  ];
+
+  for (const [uKey, tKey] of directPairs) {
+    if (process.env[uKey] && process.env[tKey]) {
+      return {
+        url: process.env[uKey].replace(/\/$/, ''),
+        token: process.env[tKey],
+        envSource: uKey,
+      };
+    }
+  }
+
+  // Fallback scan for any Vercel Storage custom prefix like MYDB_KV_REST_API_URL / SLOP_UPSTASH_REDIS_REST_URL
+  for (const key of Object.keys(process.env)) {
+    if (key.endsWith('_REST_API_URL') || key.endsWith('_REDIS_REST_URL')) {
+      const tokenKey = key.replace(/_URL$/, '_TOKEN');
+      if (process.env[key] && process.env[tokenKey]) {
+        return {
+          url: process.env[key].replace(/\/$/, ''),
+          token: process.env[tokenKey],
+          envSource: key,
+        };
+      }
+    }
+  }
+
+  return null;
 }
 
-export function isPersistentKvEnabled() {
-  return Boolean(getRedisConfig());
+export function getStorageStatus() {
+  const redis = getRedisConfig();
+  if (redis) {
+    return { storage: 'upstash-redis', persistent: true, envSource: redis.envSource };
+  }
+  const hasTcpRedisOnly = Boolean(
+    process.env.REDIS_URL || Object.keys(process.env).some((k) => k.endsWith('_REDIS_URL'))
+  );
+  return {
+    storage: 'ephemeral-tmp',
+    persistent: false,
+    hint: hasTcpRedisOnly
+      ? 'Found REDIS_URL (TCP) instead of Upstash REST credentials. Connect Upstash Redis (REST) in Vercel Storage.'
+      : 'No Upstash Redis / Vercel KV database connected yet — connect Upstash Redis under Vercel Dashboard -> Storage for permanent cross-user persistence.',
+  };
 }
 
 export function sanitizeText(str, maxLen) {
@@ -40,21 +81,23 @@ export async function readStore(key, seedFile, fallback) {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${redis.token}`,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
         },
-        body: JSON.stringify(['GET', key])
+        body: JSON.stringify(['GET', key]),
       });
       if (res.ok) {
         const json = await res.json();
-        if (json?.result) {
+        if (json?.result != null) {
           return typeof json.result === 'string' ? JSON.parse(json.result) : json.result;
         }
       }
-    } catch { /* fall through to bundled seed */ }
+    } catch (err) {
+      console.error('Redis GET failed:', err);
+    }
     return readBundledData(seedFile, fallback);
   }
 
-  // Zero-config serverless fallback in OS tmp dir (seeded from bundled data/)
+  // Fallback in OS tmp dir (shared within the same warm serverless container)
   const tmpFile = path.join(TMP_DIR, `${key}.json`);
   try {
     const raw = await fs.readFile(tmpFile, 'utf8');
@@ -71,12 +114,13 @@ export async function writeStore(key, value) {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${redis.token}`,
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
       },
-      body: JSON.stringify(['SET', key, JSON.stringify(value)])
+      body: JSON.stringify(['SET', key, JSON.stringify(value)]),
     });
     if (!res.ok) {
-      throw new Error(`KV write failed: ${res.status}`);
+      const txt = await res.text().catch(() => '');
+      throw new Error(`Redis SET failed (${res.status}): ${txt}`);
     }
     return;
   }
