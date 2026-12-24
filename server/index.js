@@ -54,8 +54,15 @@ app.get('/api/config', async (_req, res) => {
   res.json(cfg);
 });
 
-app.get('/api/wishes', async (_req, res) => {
+app.get('/api/wishes', async (req, res) => {
   const wishes = await readJson(WISHES_FILE, []);
+  if (req.query?.format === 'csv') {
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = ['Name,Wish,Timestamp', ...wishes.map((w) => [esc(w.name), esc(w.text), esc(w.createdAt)].join(','))];
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="slop-and-drop-wishes.csv"');
+    return res.send(rows.join('\n'));
+  }
   res.json({ wishes });
 });
 

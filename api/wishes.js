@@ -7,6 +7,13 @@ export default async function handler(req, res) {
 
   if (req.method === 'GET') {
     const wishes = await readStore(WISHES_KEY, 'wishes.json', []);
+    if (req.query?.format === 'csv') {
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const rows = ['Name,Wish,Timestamp', ...wishes.map((w) => [esc(w.name), esc(w.text), esc(w.createdAt)].join(','))];
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="slop-and-drop-wishes.csv"');
+      return res.status(200).send(rows.join('\n'));
+    }
     return res.status(200).json({ wishes });
   }
 

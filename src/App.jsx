@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Flame, List, Shuffle, Sparkles, Star, TreePine, Volume2, VolumeX, ArrowUp, RotateCcw } from 'lucide-react';
 import AcmLogo from './components/AcmLogo.jsx';
+import SlopDropWordmark from './components/SlopDropWordmark.jsx';
 import IntroSequence from './components/IntroSequence.jsx';
 import GameModal from './components/GameModal.jsx';
 import StarFinaleModal from './components/StarFinaleModal.jsx';
@@ -215,11 +216,13 @@ export default function App() {
   // Intro Callbacks
   const handleWalkInStart = useCallback(() => {
     if (soundOn) soundEngine.startFireplaceAmbience();
+    sceneRef.current?.setInteractionBlocked(false);
     sceneRef.current?.playWalkIn();
   }, [soundOn]);
 
   const handleIntroComplete = useCallback((skipped) => {
     setShowIntro(false);
+    sceneRef.current?.setInteractionBlocked(false);
     if (skipped) {
       sceneRef.current?.skipToHero();
       if (soundOn) soundEngine.startFireplaceAmbience();
@@ -398,7 +401,7 @@ export default function App() {
               <AcmLogo className="hud-brand-logo" id="hud-acm-logo" />
               <span className="hud-brand-divider" />
               <span className="hud-brand-text">
-                <span className="hud-brand-title">{config?.event?.name || 'Slop & Drop'}</span>
+                <SlopDropWordmark size="hud" />
                 <span className="hud-brand-sub">{config?.event?.subtitle || 'The Holiday AI Game Tree'}</span>
               </span>
             </button>

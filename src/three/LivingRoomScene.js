@@ -445,11 +445,10 @@ export class LivingRoomScene {
     this.controls.enabled = false;
     this.controls.update();
 
-    // Interrupt active GSAP camera flights immediately when user grabs the scene
+    // Interrupt ANY active GSAP camera flight (including walk-in!) the instant user grabs/scrolls the scene
     this._onControlsStart = () => {
-      if (this.activeCamTween && !this.isWalkingIn) {
-        this.activeCamTween.kill();
-        this.activeCamTween = null;
+      if (this.activeCamTween) {
+        this._killCameraTween();
       }
       this.renderer.domElement.style.cursor = 'grabbing';
     };
@@ -2660,14 +2659,15 @@ export class LivingRoomScene {
   }
 
   /**
-   * Smooth 3.4s GSAP first-person walk-in from entryway (0.2, 2.2, 10.6) into
-   * the cozy living room, glancing gently toward the crackling fireplace on the left
-   * before settling smoothly into the hero view (0.8, 3.0, 7.9) -> (0.15, 3.35, -0.6).
+   * Smooth, immediately-interruptible 1.9s GSAP first-person walk-in into the cozy living room.
+   * OrbitControls & WASD stay enabled the entire time so dragging, scrolling, or walking works INSTANTLY!
    */
   playWalkIn(onComplete) {
     this._killCameraTween();
     this.isWalkingIn = true;
-    this.controls.enabled = false;
+    this.interactionBlocked = false;
+    this.controls.enabled = true;
+    this.controlsEnabled = true;
 
     this.camera.position.copy(ENTRY_POS);
     this.controls.target.copy(ENTRY_TARGET);
@@ -2684,8 +2684,7 @@ export class LivingRoomScene {
     };
 
     const applyState = () => {
-      // Gentle natural footsteps / breath glide along walk-in
-      const walkBob = Math.sin(state.bob * Math.PI * 3.0) * 0.045 * (1 - state.bob * 0.85);
+      const walkBob = Math.sin(state.bob * Math.PI * 2.0) * 0.035 * (1 - state.bob * 0.85);
       this.camera.position.set(state.px, state.py + walkBob, state.pz);
       this.controls.target.set(state.tx, state.ty, state.tz);
       this.controls.update();
@@ -2702,24 +2701,6 @@ export class LivingRoomScene {
       },
     });
 
-    // Stage A (0s -> 1.65s): Step forward across the threshold & glance warmly toward the hearth on the left
-    tl.to(
-      state,
-      {
-        px: -0.35,
-        py: 2.48,
-        pz: 9.05,
-        tx: -1.45,
-        ty: 2.38,
-        tz: -0.78,
-        bob: 0.5,
-        duration: 1.65,
-        ease: 'power2.inOut',
-      },
-      0
-    );
-
-    // Stage B (1.65s -> 3.4s): Glide smoothly into the living room & rise into the iconic hero framing
     tl.to(
       state,
       {
@@ -2730,10 +2711,10 @@ export class LivingRoomScene {
         ty: HERO_TARGET.y,
         tz: HERO_TARGET.z,
         bob: 1.0,
-        duration: 1.75,
+        duration: 1.9,
         ease: 'power2.out',
       },
-      1.65
+      0
     );
 
     this.activeCamTween = tl;
@@ -2956,7 +2937,7 @@ export class LivingRoomScene {
   setInteractionBlocked(blocked) {
     this.interactionBlocked = !!blocked;
     if (this.controls) {
-      this.controls.enabled = !blocked && !this.isWalkingIn;
+      this.controls.enabled = !blocked;
     }
     if (blocked) {
       this.keysPressed.clear();
@@ -3150,7 +3131,7 @@ export class LivingRoomScene {
     };
 
     this._onKeyDown = (e) => {
-      if (this.interactionBlocked || this.isWalkingIn) return;
+      if (this.interactionBlocked) return;
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
@@ -3190,7 +3171,7 @@ export class LivingRoomScene {
   }
 
   _performHoverRaycast() {
-    if (this.isWalkingIn || this.interactionBlocked) return;
+    if (this.interactionBlocked) return;
     const hit = this._pickInteractive();
     const dom = this.renderer.domElement;
 
