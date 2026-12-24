@@ -271,7 +271,11 @@ export class LivingRoomScene {
     this.controlsEnabled = false;
     this.isWalkingIn = false;
 
-    // Interactive state
+    // Touch / mobile detection for responsive portrait camera & smooth mobile performance
+    this.isTouchDevice =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window);
+    this.isPortrait = false;
     this.raycaster = new THREE.Raycaster();
     this.pointerNDC = new THREE.Vector2(-10, -10);
     this.pointerClient = { x: 0, y: 0 };
@@ -380,19 +384,20 @@ export class LivingRoomScene {
     const width = Math.max(1, this.container.clientWidth || window.innerWidth);
     const height = Math.max(1, this.container.clientHeight || window.innerHeight);
 
+    this.isPortrait = width / height < 0.85;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0b0705);
     this.scene.fog = new THREE.FogExp2(0x110a06, 0.0175);
 
-    this.camera = new THREE.PerspectiveCamera(48, width / height, 0.15, 65);
-    this.camera.position.copy(ENTRY_POS);
+    this.camera = new THREE.PerspectiveCamera(this.isPortrait ? 58 : 48, width / height, 0.15, 65);
+    this.camera.position.copy(this._getEntryPos());
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !this.isTouchDevice,
       powerPreference: 'high-performance',
     });
-    // Cap pixel ratio at 1.35 for silky 60 FPS on laptops while staying crisp
-    const pr = Math.min(window.devicePixelRatio || 1, 1.35);
+    // Cap pixel ratio cleanly (1.2 on phones for smooth 60 FPS & cool battery, 1.35 on desktop)
+    const pr = Math.min(window.devicePixelRatio || 1, this.isTouchDevice ? 1.2 : 1.35);
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(width, height);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -402,6 +407,7 @@ export class LivingRoomScene {
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
+    this.renderer.domElement.style.touchAction = 'none';
     this.renderer.domElement.style.cursor = 'grab';
     this.container.appendChild(this.renderer.domElement);
 
@@ -439,9 +445,13 @@ export class LivingRoomScene {
     this.controls.rotateSpeed = 0.62;
     this.controls.zoomSpeed = 0.78;
     this.controls.minDistance = 1.9;
-    this.controls.maxDistance = 12.6;
+    this.controls.maxDistance = 13.4;
     this.controls.minPolarAngle = 0.36;
     this.controls.maxPolarAngle = Math.PI * 0.535;
+    this.controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN,
+    };
     this.controls.enabled = false;
     this.controls.update();
 
@@ -2658,6 +2668,25 @@ export class LivingRoomScene {
     });
   }
 
+  _getEntryPos() {
+    return this.isPortrait
+      ? new THREE.Vector3(0.35, 2.75, 13.2)
+      : ENTRY_POS.clone();
+  }
+
+  _getHeroPos() {
+    // On narrow portrait phones, pull camera back & center directly on the full tree so zero boughs crop!
+    return this.isPortrait
+      ? new THREE.Vector3(0.35, 3.15, 12.1)
+      : HERO_POS.clone();
+  }
+
+  _getHeroTarget() {
+    return this.isPortrait
+      ? new THREE.Vector3(TREE_POS.x, 3.12, TREE_POS.z)
+      : HERO_TARGET.clone();
+  }
+
   /**
    * Smooth, immediately-interruptible 1.9s GSAP first-person walk-in into the cozy living room.
    * OrbitControls & WASD stay enabled the entire time so dragging, scrolling, or walking works INSTANTLY!
@@ -2669,14 +2698,18 @@ export class LivingRoomScene {
     this.controls.enabled = true;
     this.controlsEnabled = true;
 
-    this.camera.position.copy(ENTRY_POS);
+    const entryPos = this._getEntryPos();
+    const heroPos = this._getHeroPos();
+    const heroTarget = this._getHeroTarget();
+
+    this.camera.position.copy(entryPos);
     this.controls.target.copy(ENTRY_TARGET);
     this.controls.update();
 
     const state = {
-      px: ENTRY_POS.x,
-      py: ENTRY_POS.y,
-      pz: ENTRY_POS.z,
+      px: entryPos.x,
+      py: entryPos.y,
+      pz: entryPos.z,
       tx: ENTRY_TARGET.x,
       ty: ENTRY_TARGET.y,
       tz: ENTRY_TARGET.z,
@@ -2704,12 +2737,12 @@ export class LivingRoomScene {
     tl.to(
       state,
       {
-        px: HERO_POS.x,
-        py: HERO_POS.y,
-        pz: HERO_POS.z,
-        tx: HERO_TARGET.x,
-        ty: HERO_TARGET.y,
-        tz: HERO_TARGET.z,
+        px: heroPos.x,
+        py: heroPos.y,
+        pz: heroPos.z,
+        tx: heroTarget.x,
+        ty: heroTarget.y,
+        tz: heroTarget.z,
         bob: 1.0,
         duration: 1.9,
         ease: 'power2.out',
@@ -2722,8 +2755,8 @@ export class LivingRoomScene {
 
   skipToHero() {
     this._killCameraTween();
-    this.camera.position.copy(HERO_POS);
-    this.controls.target.copy(HERO_TARGET);
+    this.camera.position.copy(this._getHeroPos());
+    this.controls.target.copy(this._getHeroTarget());
     this.controls.enabled = true;
     this.controlsEnabled = true;
     this.controls.update();
@@ -2732,7 +2765,7 @@ export class LivingRoomScene {
   focusOverview() {
     this.controls.enabled = true;
     this.controlsEnabled = true;
-    this._flyCamera(HERO_POS, HERO_TARGET, 1.3, 'power3.inOut');
+    this._flyCamera(this._getHeroPos(), this._getHeroTarget(), 1.3, 'power3.inOut');
   }
 
   focusBase() {
@@ -3063,8 +3096,10 @@ export class LivingRoomScene {
       if (this.disposed) return;
       const w = Math.max(1, this.container.clientWidth || window.innerWidth);
       const h = Math.max(1, this.container.clientHeight || window.innerHeight);
-      const pr = Math.min(window.devicePixelRatio || 1, 1.35);
+      const pr = Math.min(window.devicePixelRatio || 1, this.isTouchDevice ? 1.2 : 1.35);
 
+      this.isPortrait = w / h < 0.85;
+      this.camera.fov = this.isPortrait ? 58 : 48;
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       this.renderer.setPixelRatio(pr);
@@ -3077,7 +3112,7 @@ export class LivingRoomScene {
     };
 
     this._onPointerMove = (e) => {
-      if (this.interactionBlocked) return;
+      if (this.interactionBlocked || e.pointerType === 'touch') return;
       const rect = dom.getBoundingClientRect();
       this.pointerClient.x = e.clientX;
       this.pointerClient.y = e.clientY;
@@ -3104,7 +3139,8 @@ export class LivingRoomScene {
       if (this.interactionBlocked) return;
       const dx = e.clientX - this.pointerDownPos.x;
       const dy = e.clientY - this.pointerDownPos.y;
-      if (Math.hypot(dx, dy) > 6) return;
+      const tapSlop = e.pointerType === 'touch' ? 16 : 6;
+      if (Math.hypot(dx, dy) > tapSlop) return;
 
       const rect = dom.getBoundingClientRect();
       this.pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;

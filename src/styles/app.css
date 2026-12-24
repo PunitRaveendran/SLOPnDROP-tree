@@ -1844,7 +1844,7 @@ textarea:focus-visible {
 
 @media (max-width: 900px) {
   .hud {
-    padding: 12px 14px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px calc(10px + env(safe-area-inset-bottom, 0px));
   }
 
   .hud-progress {
@@ -1855,27 +1855,34 @@ textarea:focus-visible {
     display: none;
   }
 
-  /* Stack Big Star Finale Modal cleanly on tablet & mobile */
+  /* Stack Big Star Finale Modal cleanly into one smooth mobile-scrollable sheet */
   .star-modal-card {
-    grid-template-columns: 1fr;
-    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    max-height: 92dvh;
+    width: min(680px, 96vw);
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
   }
 
   .star-left-col {
     border-right: none;
     border-bottom: 1px solid var(--border-subtle);
     overflow-y: visible;
+    padding: 16px;
   }
 
   .santa-art-frame {
-    max-width: 240px;
+    max-width: 195px;
+    max-height: 185px;
     margin: 0 auto;
   }
 
   .star-right-col {
     overflow-y: visible;
-    padding: 20px;
+    padding: 18px 16px 24px;
   }
 
   .wish-input-row {
@@ -1884,59 +1891,201 @@ textarea:focus-visible {
 }
 
 @media (max-width: 640px) {
-  .modal-backdrop {
-    padding: 10px;
+  .hud-top {
+    gap: 8px;
+  }
+
+  .hud-brand {
+    padding: 6px 10px;
+    gap: 8px;
+    max-width: calc(100vw - 165px);
+  }
+
+  .hud-brand-logo {
+    width: 30px;
+  }
+
+  .hud-brand-divider {
+    height: 20px;
   }
 
   .hud-brand-sub {
     display: none;
   }
 
+  .sd-lockup--hud .sd-word {
+    font-size: 0.92rem;
+    letter-spacing: 0.04em;
+  }
+
+  .sd-lockup--hud .sd-amp {
+    font-size: 1.05rem;
+  }
+
+  .hud-actions {
+    gap: 5px;
+  }
+
+  .hud-btn {
+    height: 36px;
+    min-width: 36px;
+    padding: 0 9px;
+  }
+
   .hud-btn span {
     display: none;
   }
 
-  .hud-btn {
-    padding: 0 10px;
+  .hud-btn--gold {
+    padding: 0 11px;
+  }
+
+  .hud-btn--gold span {
+    display: inline;
+    font-size: 0.72rem;
   }
 
   .camera-dock {
     width: 100%;
     justify-content: space-between;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 5px;
+  }
+
+  .camera-dock::-webkit-scrollbar {
+    display: none;
   }
 
   .cam-btn {
-    padding: 7px 10px;
-    font-size: 0.72rem;
+    flex: 1 0 auto;
+    justify-content: center;
+    min-height: 38px;
+    padding: 8px 10px;
+    font-size: 0.74rem;
     white-space: nowrap;
   }
 
+  /* Full-screen native mobile modals using 100dvh (respects mobile URL bars!) */
+  .modal-backdrop {
+    padding: 0;
+  }
+
   .game-modal-card {
-    height: 92vh;
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: none;
   }
 
   .gm-topbar {
     flex-wrap: wrap;
-    padding: 12px 14px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+    gap: 8px;
+  }
+
+  .gm-title {
+    font-size: 1.18rem;
   }
 
   .gm-creator {
+    font-size: 0.7rem;
+  }
+
+  .gm-topbar-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .gm-action-btn span {
     display: none;
   }
 
   .gm-preview {
-    padding: 22px 18px;
+    padding: 18px 16px 24px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .gm-preview-emblem {
+    width: 64px;
+    height: 64px;
+  }
+
+  .gm-preview-title {
+    font-size: 1.35rem;
+  }
+
+  .gm-preview-rating-box {
+    min-width: 100%;
+    padding: 12px 14px;
   }
 
   .gm-footer {
     flex-wrap: wrap;
-    justify-content: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
   }
 
-  .star-fortune {
-    flex-direction: column;
-    align-items: flex-start;
+  .gm-rate-bar {
+    order: -1;
+    width: 100%;
+    justify-content: center;
+    padding: 6px 10px;
+  }
+
+  .gm-hint {
+    display: none;
+  }
+
+  /* Full-screen smooth Star Finale & Directory Drawer on phone */
+  .star-modal-card {
+    width: 100vw;
+    max-height: 100dvh;
+    height: 100dvh;
+    border-radius: 0;
+    border: none;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .hof-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .drawer {
+    width: 100vw;
+    height: 100dvh;
+  }
+
+  /* Prevent iOS Safari auto-zoom when focusing inputs */
+  .drawer-search,
+  .wish-input {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .wish-submit-btn {
+    min-height: 44px;
+    width: 100%;
+  }
+
+  .star-pick-btn {
+    padding: 6px;
+  }
+
+  .toast-container {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    width: 92vw;
+  }
+
+  .toast {
+    text-align: center;
+    font-size: 0.76rem;
+    padding: 9px 14px;
   }
 }
 
@@ -2237,4 +2386,16 @@ textarea:focus-visible {
 .sd-dot--green {
   background: #4fd180;
   box-shadow: 0 0 10px #4fd180;
+}
+
+/* Mobile Touch Ergonomics: prevent pull-to-refresh & sticky hover tooltips on touchscreens */
+html, body {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (pointer: coarse) {
+  .hover-card {
+    display: none !important;
+  }
 }
