@@ -51,6 +51,7 @@ export default function App() {
   const [activeCam, setActiveCam] = useState('overview');
   const [hoverInfo, setHoverInfo] = useState(null);
   const [activeGameIdx, setActiveGameIdx] = useState(-1);
+  const [isGamePlaying, setIsGamePlaying] = useState(false);
   const [starOpen, setStarOpen] = useState(false);
   const [dirOpen, setDirOpen] = useState(false);
   const [toast, setToast] = useState(null);
@@ -241,6 +242,12 @@ export default function App() {
     const blocked = activeGameIdx >= 0 || starOpen || dirOpen || showIntro;
     sceneRef.current?.setInteractionBlocked(blocked);
   }, [activeGameIdx, starOpen, dirOpen, showIntro]);
+
+  // Pause background 3D cabin render loop while a participant's game is actively running inside the iframe
+  // so 100% of GPU/WebGL budget goes to heavy 3D games like Kaiju Intern, Tinsel Rush, Slop Fighter & Haunted Factory!
+  useEffect(() => {
+    sceneRef.current?.setPaused(isGamePlaying && activeGameIdx >= 0);
+  }, [isGamePlaying, activeGameIdx]);
 
   // Keyboard Escape closes open modals
   useEffect(() => {
@@ -658,6 +665,7 @@ export default function App() {
           onReachStar={handleOpenStar}
           onLaunchPlay={handleLaunchPlay}
           onRateGame={handleRateGame}
+          onPlayingChange={setIsGamePlaying}
         />
       )}
 

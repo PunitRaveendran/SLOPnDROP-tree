@@ -262,6 +262,7 @@ export class LivingRoomScene {
     this.callbacks = callbacks;
 
     this.disposed = false;
+    this.paused = false;
     this.clock = new THREE.Clock();
     this.elapsed = 0;
     this.rafId = null;
@@ -2967,6 +2968,21 @@ export class LivingRoomScene {
   // POINTER INTERACTION & RAYCASTING
   // ============================================================================
 
+  setPaused(paused) {
+    const next = !!paused;
+    if (this.paused === next || this.disposed) return;
+    this.paused = next;
+    if (next) {
+      if (this.rafId) {
+        window.cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    } else {
+      this.clock.getDelta(); // reset delta so animations don't jump after resuming
+      this._animate();
+    }
+  }
+
   setInteractionBlocked(blocked) {
     this.interactionBlocked = !!blocked;
     if (this.controls) {
@@ -3266,7 +3282,7 @@ export class LivingRoomScene {
   // ============================================================================
 
   _animate() {
-    if (this.disposed) return;
+    if (this.disposed || this.paused) return;
     this.rafId = window.requestAnimationFrame(() => this._animate());
 
     const dt = Math.min(this.clock.getDelta(), 0.05);

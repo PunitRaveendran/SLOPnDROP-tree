@@ -53,9 +53,11 @@ export default function GameModal({
   onNext,
   onReachStar,
   onLaunchPlay,
-  onRateGame
+  onRateGame,
+  onPlayingChange
 }) {
   const [playing, setPlaying] = useState(false);
+  const [frameLoaded, setFrameLoaded] = useState(false);
   const [hasPlayed, setHasPlayed] = useState(false);
   const [savingRating, setSavingRating] = useState(false);
   const [iframeKey, setIframeKey] = useState(0);
@@ -63,13 +65,21 @@ export default function GameModal({
 
   useEffect(() => {
     setPlaying(false);
+    setFrameLoaded(false);
     setHasPlayed(false);
     setIframeKey(0);
   }, [game?.id]);
 
+  // Pause background 3D cabin GPU rendering while an embedded game is actively playing
+  useEffect(() => {
+    onPlayingChange?.(playing);
+    return () => onPlayingChange?.(false);
+  }, [playing, onPlayingChange]);
+
   if (!game) return null;
 
   const handlePlay = () => {
+    setFrameLoaded(false);
     setPlaying(true);
     setHasPlayed(true);
     if (onLaunchPlay) onLaunchPlay(game.id);
@@ -143,7 +153,10 @@ export default function GameModal({
                 <>
                   <button
                     className="gm-action-btn"
-                    onClick={() => setIframeKey((k) => k + 1)}
+                    onClick={() => {
+                      setFrameLoaded(false);
+                      setIframeKey((k) => k + 1);
+                    }}
                     title="Restart game"
                   >
                     <RotateCcw size={13} />
@@ -284,15 +297,34 @@ export default function GameModal({
             </div>
           </div>
         ) : (
-          <div className="gm-stage">
+          <div className="gm-stage" style={{ position: 'relative' }}>
+            {!frameLoaded && (
+              <div className="gm-loading">
+                <span>Loading {game.title}…</span>
+                <a
+                  className="gm-action-btn"
+                  style={{ marginTop: '10px', borderRadius: '999px', padding: '8px 16px' }}
+                  href={game.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink size={14} />
+                  <span>Or Open Full Tab ↗</span>
+                </a>
+              </div>
+            )}
             <iframe
               key={`${game.id}-${iframeKey}`}
               ref={iframeRef}
               className="gm-iframe"
               src={game.url}
               title={game.title}
-              allow="autoplay; fullscreen; gamepad"
+              allow="autoplay; fullscreen; gamepad; pointer-lock; microphone; camera; accelerometer; gyroscope; clipboard-read; clipboard-write; web-share"
               allowFullScreen
+              onLoad={() => {
+                setFrameLoaded(true);
+                try { iframeRef.current?.focus(); } catch { /* ignore */ }
+              }}
             />
           </div>
         )}
