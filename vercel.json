@@ -13,7 +13,7 @@
       "destination": "/api/index.js"
     },
     {
-      "source": "/((?!api/|assets/|games/).*)",
+      "source": "/((?!api/|assets/|games/|robots\\.txt$|sitemap\\.xml$).*)",
       "destination": "/index.html"
     }
   ]
