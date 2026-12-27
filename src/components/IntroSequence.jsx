@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import AcmLogo from './AcmLogo.jsx';
 import SlopDropWordmark from './SlopDropWordmark.jsx';
+import { soundEngine } from '../audio/soundEngine.js';
 
 /**
  * Strict React-staged Cinematic Opening Sequence (ZERO overlap ever possible!):
@@ -9,13 +10,17 @@ import SlopDropWordmark from './SlopDropWordmark.jsx';
  *  - stage 'title'  : ACM is unmounted -> ONLY the custom-designed SLOP & DROP wordmark reveals -> fades out
  *  - stage 'exiting': Black veil dissolves into the cozy brown cabin as the 3D walk-in begins (immediately interruptible!)
  */
-export default function IntroSequence({ onWalkInStart, onComplete }) {
+export default function IntroSequence({ soundOn = true, onToggleSound, onWalkInStart, onComplete }) {
   const [stage, setStage] = useState('acm'); // 'acm' | 'title' | 'exiting'
+  const [jingleState, setJingleState] = useState(soundOn ? 'pending' : 'muted'); // 'pending' | 'playing' | 'blocked' | 'muted'
   const stageRef = useRef(null);
   const veilRef = useRef(null);
   const skipRef = useRef(null);
+  const soundBtnRef = useRef(null);
   const completedRef = useRef(false);
   const walkInCalledRef = useRef(false);
+  const soundOnRef = useRef(soundOn);
+  soundOnRef.current = soundOn;
 
   const onWalkInStartRef = useRef(onWalkInStart);
   const onCompleteRef = useRef(onComplete);
@@ -25,7 +30,63 @@ export default function IntroSequence({ onWalkInStart, onComplete }) {
   const handleSkip = () => {
     if (completedRef.current) return;
     completedRef.current = true;
+    soundEngine.stopIntroJingleBells(0.35);
     onCompleteRef.current?.(true);
+  };
+
+  // Start festive "Jingle Bells" during ACM + SLOP & DROP intro (with instant tap-to-unlock if browser blocks autoplay)
+  useEffect(() => {
+    if (!soundOn) {
+      soundEngine.stopIntroJingleBells(0.2);
+      setJingleState('muted');
+      return undefined;
+    }
+
+    let cancelled = false;
+    let unlocked = false;
+
+    const tryStartJingle = async () => {
+      if (cancelled || unlocked || completedRef.current || !soundOnRef.current) return;
+      const started = await soundEngine.startIntroJingleBells();
+      if (cancelled) return;
+      if (started) {
+        unlocked = true;
+        setJingleState('playing');
+      } else {
+        setJingleState('blocked');
+      }
+    };
+
+    tryStartJingle();
+
+    const onFirstGesture = (e) => {
+      // Ignore clicks directly on Skip or the Mute button itself
+      if (skipRef.current?.contains(e.target) || soundBtnRef.current?.contains(e.target)) return;
+      tryStartJingle();
+    };
+
+    window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+    return () => {
+      cancelled = true;
+      window.removeEventListener('pointerdown', onFirstGesture);
+    };
+  }, [soundOn]);
+
+  // Ensure intro Jingle Bells stops cleanly on unmount
+  useEffect(() => {
+    return () => {
+      soundEngine.stopIntroJingleBells(0.45);
+    };
+  }, []);
+
+  const handleSoundPillClick = async (e) => {
+    e.stopPropagation();
+    if (jingleState === 'blocked') {
+      const started = await soundEngine.startIntroJingleBells();
+      if (started) setJingleState('playing');
+      return;
+    }
+    onToggleSound?.();
   };
 
   useEffect(() => {
@@ -120,9 +181,10 @@ export default function IntroSequence({ onWalkInStart, onComplete }) {
       } else if (stage === 'exiting') {
         if (!walkInCalledRef.current && !completedRef.current) {
           walkInCalledRef.current = true;
+          soundEngine.stopIntroJingleBells(1.05);
           onWalkInStartRef.current?.();
         }
-        gsap.to(skipRef.current, { opacity: 0, duration: 0.25 });
+        gsap.to([skipRef.current, soundBtnRef.current], { opacity: 0, duration: 0.25 });
         gsap.to(veilRef.current, {
           opacity: 0,
           duration: 0.85,
@@ -287,6 +349,48 @@ export default function IntroSequence({ onWalkInStart, onComplete }) {
         </div>
       )}
 
+      {/* Festive Jingle Bells Audio Pill (Bottom-Left) */}
+      <button
+        ref={soundBtnRef}
+        type="button"
+        onClick={handleSoundPillClick}
+        style={{
+          position: 'fixed',
+          left: '16px',
+          bottom: 'max(18px, env(safe-area-inset-bottom))',
+          zIndex: 70,
+          pointerEvents: 'auto',
+          cursor: 'pointer',
+          padding: '8px 14px',
+          borderRadius: '999px',
+          border:
+            jingleState === 'blocked'
+              ? '1px solid rgba(242, 200, 114, 0.72)'
+              : '1px solid rgba(212, 173, 99, 0.36)',
+          background:
+            jingleState === 'blocked'
+              ? 'rgba(138, 28, 42, 0.78)'
+              : 'rgba(14, 10, 8, 0.76)',
+          boxShadow:
+            jingleState === 'blocked'
+              ? '0 0 22px rgba(232, 176, 84, 0.32)'
+              : 'none',
+          backdropFilter: 'blur(10px)',
+          color: jingleState === 'blocked' ? '#fff4d8' : '#e8d7b8',
+          fontFamily: 'Inter, system-ui, sans-serif',
+          fontSize: '0.74rem',
+          fontWeight: 600,
+          letterSpacing: '0.04em',
+          transition: 'all 0.25s ease',
+        }}
+      >
+        {jingleState === 'blocked'
+          ? '🔔 Tap for Jingle Bells'
+          : jingleState === 'muted'
+          ? '🔇 Sound Off'
+          : '🔔 Jingle Bells ♪'}
+      </button>
+
       {/* Skip Intro Button */}
       <button
         ref={skipRef}
@@ -294,21 +398,21 @@ export default function IntroSequence({ onWalkInStart, onComplete }) {
         onClick={handleSkip}
         style={{
           position: 'fixed',
-          right: '26px',
-          bottom: '24px',
+          right: '16px',
+          bottom: 'max(18px, env(safe-area-inset-bottom))',
           zIndex: 70,
           pointerEvents: 'auto',
           cursor: 'pointer',
-          padding: '8px 16px',
+          padding: '8px 14px',
           borderRadius: '999px',
           border: '1px solid rgba(212, 173, 99, 0.36)',
           background: 'rgba(14, 10, 8, 0.76)',
           backdropFilter: 'blur(10px)',
           color: '#e8d7b8',
           fontFamily: 'Inter, system-ui, sans-serif',
-          fontSize: '0.76rem',
+          fontSize: '0.74rem',
           fontWeight: 500,
-          letterSpacing: '0.08em',
+          letterSpacing: '0.06em',
         }}
       >
         Skip Intro →

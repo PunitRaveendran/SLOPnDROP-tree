@@ -10,10 +10,17 @@ export class SoundEngine {
     this.crackleTimer = null;
     this.playingMelody = false;
     this.melodyTimers = [];
+    this.introPlaying = false;
+    this.introTimers = [];
+    this.introMasterGain = null;
   }
 
   isEnabled() {
     return this.enabled;
+  }
+
+  isContextRunning() {
+    return !!this.ctx && this.ctx.state === 'running';
   }
 
   setEnabled(val) {
@@ -21,6 +28,7 @@ export class SoundEngine {
     if (!this.enabled) {
       this.stopFireplaceAmbience();
       this.stopMusicBox();
+      this.stopIntroJingleBells(0.18);
     }
   }
 
@@ -524,6 +532,211 @@ export class SoundEngine {
     this.playingMelody = false;
     this.melodyTimers.forEach((id) => window.clearTimeout(id));
     this.melodyTimers = [];
+  }
+
+  // ---------- 12. FESTIVE INTRO SCORE: "JINGLE BELLS" (Celesta + Warm Harmony + Sleigh Bells) ----------
+  async startIntroJingleBells() {
+    if (!this.enabled) return false;
+    if (this.introPlaying) return this.isContextRunning();
+
+    const ctx = this._ensureCtx();
+    if (!ctx) return false;
+
+    if (ctx.state === 'suspended') {
+      // Race resume() with a short timeout because Chromium keeps resume() pending until a user gesture
+      await Promise.race([
+        ctx.resume().catch(() => {}),
+        new Promise((resolve) => window.setTimeout(resolve, 120)),
+      ]);
+    }
+
+    if (ctx.state !== 'running' || !this.enabled) {
+      return false;
+    }
+
+    this.introPlaying = true;
+
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.0001, ctx.currentTime);
+    master.gain.linearRampToValueAtTime(0.95, ctx.currentTime + 0.14);
+    master.connect(ctx.destination);
+    this.introMasterGain = master;
+
+    // Iconic "Jingle Bells" chorus in C major (celesta melody + warm bass pad)
+    const N = {
+      G2: 98.0, C3: 130.81, D3: 146.83, F3: 174.61, G3: 196.0, C4: 261.63,
+      C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99,
+    };
+
+    // [melodyFreq, beats, optionalBassFreq]
+    const score = [
+      // "Jin-gle bells,"
+      [N.E5, 1, N.C3], [N.E5, 1, null], [N.E5, 2, N.G3],
+      // "jin-gle bells,"
+      [N.E5, 1, N.C3], [N.E5, 1, null], [N.E5, 2, N.G3],
+      // "jin-gle all the way!"
+      [N.E5, 1, N.C3], [N.G5, 1, null], [N.C5, 1.5, N.G3], [N.D5, 0.5, null],
+      [N.E5, 4, N.C3],
+      // "Oh what fun it is to ride..." (plays gently if intro is still transitioning)
+      [N.F5, 1, N.F3], [N.F5, 1, null], [N.F5, 1.5, N.C4], [N.F5, 0.5, null],
+      [N.F5, 1, N.C3], [N.E5, 1, null], [N.E5, 1, N.G3], [N.E5, 0.5, null], [N.E5, 0.5, null],
+      [N.E5, 1, N.G2], [N.D5, 1, null], [N.D5, 1, N.D3], [N.E5, 1, null],
+      [N.D5, 2, N.G3], [N.G5, 2, N.G3],
+    ];
+
+    const beatSec = 0.295; // ~203 BPM crisp holiday bounce (~4.7s for "Jingle bells... all the way!")
+    const beatMs = beatSec * 1000;
+    let offsetBeats = 0;
+
+    // Schedule melody & warm harmony notes
+    score.forEach(([freq, beats, bass]) => {
+      const delayMs = Math.round(offsetBeats * beatMs);
+      const id = window.setTimeout(() => {
+        if (!this.introPlaying || !this.enabled || !this.ctx || !this.introMasterGain) return;
+        const now = this.ctx.currentTime;
+        const dur = beats * beatSec + 0.36;
+        this._celestaNote(this.ctx, this.introMasterGain, freq, now, dur, 0.125);
+        // Gentle octave shimmer on accented long notes
+        if (beats >= 2) {
+          this._celestaNote(this.ctx, this.introMasterGain, freq * 2, now + 0.02, dur * 0.75, 0.032);
+        }
+        if (bass) {
+          this._warmPadNote(this.ctx, this.introMasterGain, bass, now, Math.max(0.75, beats * beatSec * 1.4), 0.055);
+          this._warmPadNote(this.ctx, this.introMasterGain, bass * 1.5, now, Math.max(0.65, beats * beatSec * 1.25), 0.032);
+        }
+      }, delayMs);
+      this.introTimers.push(id);
+      offsetBeats += beats;
+    });
+
+    // Schedule crisp rhythmic sleigh bells on every beat (strong-light-medium-light feel!)
+    const totalBeats = Math.ceil(offsetBeats);
+    for (let b = 0; b < totalBeats; b++) {
+      const delayMs = Math.round(b * beatMs);
+      const accent = b % 2 === 0 ? 1.0 : 0.62;
+      const id = window.setTimeout(() => {
+        if (!this.introPlaying || !this.enabled || !this.ctx || !this.introMasterGain) return;
+        this._sleighBellShake(this.ctx, this.introMasterGain, this.ctx.currentTime, 0.022 * accent);
+      }, delayMs);
+      this.introTimers.push(id);
+    }
+
+    // Auto-clean once the full phrase completes
+    const endId = window.setTimeout(() => {
+      this.stopIntroJingleBells(0.6);
+    }, Math.round(offsetBeats * beatMs) + 700);
+    this.introTimers.push(endId);
+
+    return true;
+  }
+
+  stopIntroJingleBells(fadeSec = 0.65) {
+    this.introPlaying = false;
+    this.introTimers.forEach((id) => window.clearTimeout(id));
+    this.introTimers = [];
+
+    const master = this.introMasterGain;
+    this.introMasterGain = null;
+    if (master && this.ctx) {
+      try {
+        const now = this.ctx.currentTime;
+        master.gain.cancelScheduledValues(now);
+        master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), now);
+        master.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.05, fadeSec));
+        window.setTimeout(() => {
+          try { master.disconnect(); } catch { /* ignore */ }
+        }, Math.round(fadeSec * 1000) + 120);
+      } catch {
+        try { master.disconnect(); } catch { /* ignore */ }
+      }
+    }
+  }
+
+  _celestaNote(ctx, dest, freq, startTime, duration, volume) {
+    const osc = ctx.createOscillator();
+    const overtone = ctx.createOscillator();
+    const shimmer = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const overGain = ctx.createGain();
+    const shimmerGain = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, startTime);
+
+    overtone.type = 'triangle';
+    overtone.frequency.setValueAtTime(freq * 2, startTime);
+    overGain.gain.setValueAtTime(0.16, startTime);
+
+    shimmer.type = 'sine';
+    shimmer.frequency.setValueAtTime(freq * 3, startTime);
+    shimmerGain.gain.setValueAtTime(0.05, startTime);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(volume, startTime + 0.008);
+    gain.gain.exponentialRampToValueAtTime(volume * 0.42, startTime + Math.min(0.18, duration * 0.35));
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    osc.connect(gain);
+    overtone.connect(overGain).connect(gain);
+    shimmer.connect(shimmerGain).connect(gain);
+    gain.connect(dest);
+
+    osc.start(startTime);
+    overtone.start(startTime);
+    shimmer.start(startTime);
+    osc.stop(startTime + duration + 0.04);
+    overtone.stop(startTime + duration + 0.04);
+    shimmer.stop(startTime + duration + 0.04);
+  }
+
+  _warmPadNote(ctx, dest, freq, startTime, duration, volume) {
+    const osc = ctx.createOscillator();
+    const lp = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, startTime);
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(620, startTime);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(volume, startTime + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    osc.connect(lp).connect(gain).connect(dest);
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.04);
+  }
+
+  _sleighBellShake(ctx, dest, startTime, volume = 0.02) {
+    const partials = [3420, 4280, 5190, 6340, 7250];
+    partials.forEach((freq) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq + (Math.random() - 0.5) * 160, startTime);
+      g.gain.setValueAtTime(0.0001, startTime);
+      g.gain.linearRampToValueAtTime(volume * 0.55, startTime + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.13);
+      osc.connect(g).connect(dest);
+      osc.start(startTime);
+      osc.stop(startTime + 0.15);
+    });
+
+    if (this.noiseBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(6400, startTime);
+      bp.Q.setValueAtTime(2.6, startTime);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.0001, startTime);
+      ng.gain.linearRampToValueAtTime(volume * 1.15, startTime + 0.008);
+      ng.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.09);
+      src.connect(bp).connect(ng).connect(dest);
+      src.start(startTime, Math.random() * 1.2, 0.1);
+    }
   }
 }
 

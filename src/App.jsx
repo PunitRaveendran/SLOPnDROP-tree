@@ -463,6 +463,8 @@ export default function App() {
       {showIntro && (
         <IntroSequence
           key={introKey}
+          soundOn={soundOn}
+          onToggleSound={handleToggleSound}
           onWalkInStart={handleWalkInStart}
           onComplete={handleIntroComplete}
         />
